@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'allthecrash-neoforge1.21.1'
+
+// Modules are managed by generate.py - re-run it instead of editing this list.
+include 'allthecrash'
+include 'allthecrashfix'
+include 'allthecrashfixcrash'
+include 'allthecrashfixcrashfix'
+include 'allthecrashfixcrashfixcrash'
+include 'allthecrashfixcrashfixcrashfix'
+include 'allthecrashfixcrashfixcrashfixcrash'
+include 'allthecrashfixcrashfixcrashfixcrashfix'
+include 'supercrash'
+include 'supercrashfix'

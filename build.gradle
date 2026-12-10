@@ -1,0 +1,41 @@
+// Root build file for the allthecrash family.
+//
+// Every level directory (allthecrash, allthecrashfix, allthecrashfixcrash,
+// ... ) is an independent NeoForge 1.21.1 mod with its own jar. Shared
+// repositories/plugin versions live here; everything level specific lives in
+// the level's build.gradle.
+
+plugins {
+    id 'net.neoforged.moddev' version '2.0.144' apply false
+}
+
+allprojects {
+    repositories {
+        // neoforged.forgecdn.net is a CDN mirror of maven.neoforged.net, which
+        // is not always reachable from this machine.
+        maven { url = 'https://neoforged.forgecdn.net/releases' }
+        maven { url = 'https://neoforged.forgecdn.net/mojang-meta' }
+        maven { url = 'https://libraries.minecraft.net/' }
+        mavenCentral()
+    }
+}
+
+// Helper for massbuild.py: dump the NeoForge compile classpath of the base
+// level so the whole chain can be compiled with plain javac, without creating
+// a Gradle project (and a build/moddev tree) for every single level.
+tasks.register('writeCompileClasspath') {
+    group = 'allthecrash'
+    description = 'Writes the compile classpath used by massbuild.py.'
+    // The NeoForge jars live in allthecrash/build/moddev, so make sure they
+    // exist (massbuild.py deletes build directories when it is finished).
+    dependsOn ':allthecrash:createMinecraftArtifacts'
+    // Resolve eagerly: the resulting String is configuration-cache friendly.
+    def classpath = project(':allthecrash').sourceSets.main.compileClasspath.asPath
+    def outputFile = layout.buildDirectory.file('massbuild/compile-classpath.txt')
+    outputs.file(outputFile)
+    doLast {
+        def target = outputFile.get().asFile
+        target.parentFile.mkdirs()
+        target.text = classpath
+    }
+}
