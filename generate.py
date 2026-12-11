@@ -139,12 +139,15 @@ package $package;
 
 import com.mojang.logging.LogUtils;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.neoforged.fml.loading.FMLLoader;
 import org.slf4j.Logger;
@@ -154,8 +157,9 @@ import org.slf4j.Logger;
  *
  * Even levels crash the client when they are the highest installed chain mod,
  * odd levels "fix" that crash. Every level defers to the next level when it is
- * installed. A crash opens the browser and throws, so the crash report screen
- * appears as well.
+ * installed. The crash only fires for mods listed in this level's "crash_mod"
+ * config option (default: "create", the Create mod). A crash opens the browser
+ * and throws, so the crash report screen appears as well.
  */
 @Mod($class.MOD_ID)
 public final class $class {
@@ -168,12 +172,9 @@ public final class $class {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    // Every chain mod that is part of this build. They do not count as
-    // "other mods" for the level-0 "loading any mod crashes" check.
-    private static final String[] CHAIN_IDS = $chain_ids;
-
     public $class(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::onLoadComplete);
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
     private void onLoadComplete(final FMLLoadCompleteEvent event) {
@@ -182,47 +183,45 @@ public final class $class {
         }
 
         if (NEXT_ID != null && ModList.get().isLoaded(NEXT_ID)) {
-            LOGGER.info("[allthecrash] {} \\u9000\\u907f\\uff0c\\u7531 {} \\u51b3\\u5b9a\\u8fd9\\u6b21\\u5d29\\u4e0d\\u5d29", MOD_ID, NEXT_ID);
+            LOGGER.info("[allthecrash] {} 退避，由 {} 决定这次崩不崩", MOD_ID, NEXT_ID);
             return;
         }
+
+        final List<String> detected = detectedMods();
 
         if (!CRASH_TYPE) {
-            LOGGER.info("[allthecrash] {} \\u4fee\\u590d\\u5b8c\\u6210\\uff0c\\u8fd9\\u6b21\\u4e0d\\u5d29\\uff08\\u4f60\\u786e\\u5b9a\\uff1f\\uff09", MOD_ID);
+            if (detected.isEmpty()) {
+                LOGGER.info("[allthecrash] {} 修复完成，这次不崩（你确定？）", MOD_ID);
+            } else {
+                LOGGER.info("[allthecrash] {} 修复完成：已解除对 {} 的崩溃检测（这次不崩）", MOD_ID, detected);
+            }
             return;
         }
 
-        if (LEVEL == 0 && !hasForeignMod()) {
-            LOGGER.info("[allthecrash] \\u6ca1\\u88c5\\u5176\\u4ed6\\u6a21\\u7ec4\\uff0callthecrash \\u6682\\u65f6\\u653e\\u4f60\\u4e00\\u9a6c");
+        if (detected.isEmpty()) {
+            LOGGER.info("[allthecrash] {} 没有检测到配置中的崩溃模组，这次放你一马", MOD_ID);
             return;
         }
 
-        crash();
+        crash(detected.get(0));
     }
 
-    private static boolean hasForeignMod() {
-        for (var mod : ModList.get().getMods()) {
-            String id = mod.getModId();
-            if ("minecraft".equals(id) || "neoforge".equals(id) || isChainMod(id)) {
-                continue;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean isChainMod(String id) {
-        for (String chainId : CHAIN_IDS) {
-            if (chainId.equals(id)) {
-                return true;
+    /** The mods from the crash_mod config option that are actually installed. */
+    private static List<String> detectedMods() {
+        final List<String> loaded = new ArrayList<>();
+        for (String id : Config.CRASH_MOD.get()) {
+            if (ModList.get().isLoaded(id)) {
+                loaded.add(id);
             }
         }
-        return false;
+        return loaded;
     }
 
-    private static void crash() {
-        LOGGER.error("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.({} is loaded)", MOD_ID);
+    private static void crash(String detected) {
+        LOGGER.error("[allthecrash] {} 检测到 {}，启动崩溃流程", MOD_ID, detected);
+        LOGGER.error("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.({} is loaded)", detected);
         openBrowser();
-        throw new RuntimeException("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.(" + MOD_ID + " is loaded)");
+        throw new RuntimeException("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.(" + detected + " is loaded)");
     }
 
     private static void openBrowser() {
@@ -249,6 +248,39 @@ public final class $class {
         } catch (Throwable ignored) {
             // Nothing else we can do; the crash below still happens.
         }
+    }
+}
+"""
+)
+
+CONFIG_JAVA = Template(
+    """\
+package $package;
+
+import java.util.List;
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/**
+ * Config for this level of the allthecrash chain.
+ *
+ * The config file is <modid>-common.toml. Every level has its own copy; only
+ * the level that actually decides (the highest installed chain mod) uses its
+ * crash_mod option.
+ */
+public final class Config {
+    /** Mod ids that trigger the crash. Default: Create (create). */
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> CRASH_MOD;
+    public static final ModConfigSpec SPEC;
+
+    static {
+        final ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        CRASH_MOD = builder
+                .comment("加载这些模组就崩溃。默认检测机械动力 create。")
+                .defineList("crash_mod", List.of("create"), () -> "create", String.class::isInstance);
+        SPEC = builder.build();
+    }
+
+    private Config() {
     }
 }
 """
@@ -331,10 +363,6 @@ def java_escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def java_string_array(ids: list[str]) -> str:
-    return "new String[] {" + ", ".join(f'"{java_escape(i)}"' for i in ids) + "}"
-
-
 def write_if_changed(path: Path, content: str) -> bool:
     """Write content with LF line endings; returns True when the file changed."""
     if path.is_file():
@@ -352,15 +380,11 @@ def write_if_changed(path: Path, content: str) -> bool:
 def description_for(level: int, props: dict[str, str], max_level: int) -> str:
     kind = level_kind(level)
     head = (
-        f"链等级 {level}/{max_level}: 加载任意模组就崩溃，并在崩溃时打开浏览器播放 Never Gonna Give You Up。"
+        f"链等级 {level}/{max_level}: 检测到配置中的崩溃模组（默认机械动力 create）就崩溃，并在崩溃时打开浏览器播放 Never Gonna Give You Up。"
         if kind == "crash"
-        else f"链等级 {level}/{max_level}: 修复上一级的崩溃（按规则本模组不崩，但它上面还有一级）。"
+        else f"链等级 {level}/{max_level}: 修复上一级的崩溃检测（按规则本模组不崩，但它上面还有一级）。"
     )
     return head + "\n整活模组：请勿在公开服务器上使用。"
-
-
-def chain_ids(max_level: int) -> list[str]:
-    return [level_name(i) for i in range(max_level + 1)]
 
 
 def render_module(level: int, props: dict[str, str], max_level: int) -> dict[Path, str]:
@@ -386,8 +410,8 @@ def render_module(level: int, props: dict[str, str], max_level: int) -> dict[Pat
             crash_literal=crash_literal,
             **{"class": class_name},
             rickroll=java_escape(props["rickroll_url"]),
-            chain_ids=java_string_array(chain_ids(max_level)),
         ),
+        Path("src/main/java") / package_path / "Config.java": CONFIG_JAVA.substitute(package=package),
         Path("src/main/resources/META-INF/neoforge.mods.toml"): MODS_TOML.substitute(
             loader_version_range=props["loader_version_range"],
             license=toml_escape(props["mod_license"]),

@@ -29,18 +29,19 @@ level 16: supersupercrash
   （`allthecrashfix` 专门打 `allthecrash`，`allthecrashfixcrash` 专门打
   `allthecrashfix`，`supercrash` 打 `allthecrash···fix` ……）
 - 装到的最**高级**的模组说了算：**偶数级 = 崩溃，奇数级 = 修复（不崩）**。
-- 第 0 级额外规则：没有其它非链模组时不动手（「加载任意模组就崩溃」——真的
-  随便装个别的模组才会崩）。
+- 崩溃只对**配置列表中的模组**生效：每级模组都有 `crash_mod` 配置项
+  （见下面「配置」），**默认检测机械动力 `create`**——列表里的模组装了才会崩，
+  没装就只是安静地放你一马。
 - 真的崩溃时：打开默认浏览器播放 **Never Gonna Give You Up**
   （<https://www.bilibili.com/video/BV1GJ411x7h7/>），然后再抛异常，
   所以经典崩溃界面也会出现。
 
-装个例子：
+装个例子（默认配置 `crash_mod = ["create"]`）：
 
 | 安装的 mods | 结果 |
 |---|---|
-| 只有 `allthecrash` | 不崩（没东西可崩） |
-| `allthecrash` + 任意别的模组 | 崩溃 + 浏览器放歌 |
+| 只有 `allthecrash`（没装 Create） | 不崩（没检测到） |
+| `allthecrash` + 机械动力 Create | 崩溃 + 浏览器放歌 |
 | 再加 `allthecrashfix` | 修复成功，不崩 |
 | 再加 `allthecrashfixcrash` | 又崩了 + 放歌 |
 | 再加 `allthecrashfixcrashfix` | 又不崩 |
@@ -48,6 +49,23 @@ level 16: supersupercrash
 | 到 `supercrash` | 崩 + 放歌（名字还变酷了） |
 
 > 整活用途：别往公开服务器上放，别整朋友太狠（人家浏览器会突然响起来）。
+
+## 配置（崩溃模组列表）
+
+每一级模组都有自己的配置（NeoForge `ModConfig`，文件在
+`config/<modid>-common.toml`），键名为 `crash_mod`：
+
+```toml
+# 加载这些模组就崩溃。默认检测机械动力 create。
+crash_mod = ["create"]
+```
+
+- 默认值 `["create"]`（机械动力）。想检测别的模组，改这个列表即可，
+  例如 `crash_mod = ["create", "jei"]`。
+- 只有**决定崩溃的那一级**（装到的最高级模组）的配置会生效，其余级别的配置
+  只在它们退避前被忽略。
+- 列表里没有任何已安装的模组时，该级什么都不做（日志里会写
+  「没有检测到配置中的崩溃模组」）。
 
 ## 快速开始
 

@@ -2,12 +2,15 @@ package com.chapple.allthecrashfixcrashfixcrash;
 
 import com.mojang.logging.LogUtils;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.neoforged.fml.loading.FMLLoader;
 import org.slf4j.Logger;
@@ -17,8 +20,9 @@ import org.slf4j.Logger;
  *
  * Even levels crash the client when they are the highest installed chain mod,
  * odd levels "fix" that crash. Every level defers to the next level when it is
- * installed. A crash opens the browser and throws, so the crash report screen
- * appears as well.
+ * installed. The crash only fires for mods listed in this level's "crash_mod"
+ * config option (default: "create", the Create mod). A crash opens the browser
+ * and throws, so the crash report screen appears as well.
  */
 @Mod(AllTheCrash.MOD_ID)
 public final class AllTheCrash {
@@ -31,12 +35,9 @@ public final class AllTheCrash {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    // Every chain mod that is part of this build. They do not count as
-    // "other mods" for the level-0 "loading any mod crashes" check.
-    private static final String[] CHAIN_IDS = new String[] {"allthecrash", "allthecrashfix", "allthecrashfixcrash", "allthecrashfixcrashfix", "allthecrashfixcrashfixcrash", "allthecrashfixcrashfixcrashfix", "allthecrashfixcrashfixcrashfixcrash", "allthecrashfixcrashfixcrashfixcrashfix", "supercrash", "supercrashfix"};
-
     public AllTheCrash(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::onLoadComplete);
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
     private void onLoadComplete(final FMLLoadCompleteEvent event) {
@@ -45,47 +46,45 @@ public final class AllTheCrash {
         }
 
         if (NEXT_ID != null && ModList.get().isLoaded(NEXT_ID)) {
-            LOGGER.info("[allthecrash] {} \u9000\u907f\uff0c\u7531 {} \u51b3\u5b9a\u8fd9\u6b21\u5d29\u4e0d\u5d29", MOD_ID, NEXT_ID);
+            LOGGER.info("[allthecrash] {} 退避，由 {} 决定这次崩不崩", MOD_ID, NEXT_ID);
             return;
         }
+
+        final List<String> detected = detectedMods();
 
         if (!CRASH_TYPE) {
-            LOGGER.info("[allthecrash] {} \u4fee\u590d\u5b8c\u6210\uff0c\u8fd9\u6b21\u4e0d\u5d29\uff08\u4f60\u786e\u5b9a\uff1f\uff09", MOD_ID);
+            if (detected.isEmpty()) {
+                LOGGER.info("[allthecrash] {} 修复完成，这次不崩（你确定？）", MOD_ID);
+            } else {
+                LOGGER.info("[allthecrash] {} 修复完成：已解除对 {} 的崩溃检测（这次不崩）", MOD_ID, detected);
+            }
             return;
         }
 
-        if (LEVEL == 0 && !hasForeignMod()) {
-            LOGGER.info("[allthecrash] \u6ca1\u88c5\u5176\u4ed6\u6a21\u7ec4\uff0callthecrash \u6682\u65f6\u653e\u4f60\u4e00\u9a6c");
+        if (detected.isEmpty()) {
+            LOGGER.info("[allthecrash] {} 没有检测到配置中的崩溃模组，这次放你一马", MOD_ID);
             return;
         }
 
-        crash();
+        crash(detected.get(0));
     }
 
-    private static boolean hasForeignMod() {
-        for (var mod : ModList.get().getMods()) {
-            String id = mod.getModId();
-            if ("minecraft".equals(id) || "neoforge".equals(id) || isChainMod(id)) {
-                continue;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean isChainMod(String id) {
-        for (String chainId : CHAIN_IDS) {
-            if (chainId.equals(id)) {
-                return true;
+    /** The mods from the crash_mod config option that are actually installed. */
+    private static List<String> detectedMods() {
+        final List<String> loaded = new ArrayList<>();
+        for (String id : Config.CRASH_MOD.get()) {
+            if (ModList.get().isLoaded(id)) {
+                loaded.add(id);
             }
         }
-        return false;
+        return loaded;
     }
 
-    private static void crash() {
-        LOGGER.error("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.({} is loaded)", MOD_ID);
+    private static void crash(String detected) {
+        LOGGER.error("[allthecrash] {} 检测到 {}，启动崩溃流程", MOD_ID, detected);
+        LOGGER.error("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.({} is loaded)", detected);
         openBrowser();
-        throw new RuntimeException("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.(" + MOD_ID + " is loaded)");
+        throw new RuntimeException("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.(" + detected + " is loaded)");
     }
 
     private static void openBrowser() {

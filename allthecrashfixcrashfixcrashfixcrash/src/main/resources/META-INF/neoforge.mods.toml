@@ -9,7 +9,7 @@ version = "1.0.0-neoforge1.21.1"
 displayName = "allthecrashfixcrashfixcrashfixcrash"
 authors = "mingzi_94387355, deepseek"
 description = '''
-链等级 6/9: 加载任意模组就崩溃，并在崩溃时打开浏览器播放 Never Gonna Give You Up。
+链等级 6/9: 检测到配置中的崩溃模组（默认机械动力 create）就崩溃，并在崩溃时打开浏览器播放 Never Gonna Give You Up。
 整活模组：请勿在公开服务器上使用。
 '''
 
