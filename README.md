@@ -17,11 +17,21 @@ level 9: supercrashfix
 ...
 level 16: supersupercrash
 ...
+level 56: super7crash            <- 名字有 64 字符上限，之后 super 数量写成数字
+level 64: super8crash
+...
+level 1720: super215crash        <- 1728 层链
+level 1727: super215crashfixcrashfixcrashfixcrashfix
 ```
 
 命名规则：`allthecrash` 后面交替追加 `fix` / `crash`；后缀数量到 8 的倍数时，
 每 8 个后缀压缩成一个 `super` 前缀，所以第 8 级是 `supercrash`、第 16 级是
 `supersupercrash`，以此类推。偶数级是「崩溃」型，奇数级是「修复」型。
+
+FML 要求 mod id 匹配 `^[a-z][a-z0-9_]{1,63}$`（最长 64 字符），所以「super」
+重复到第 7 个时（level 56）名字会超长，从这一级开始把 super 的数量写成数字：
+`super7crash`、`super8crash`……`super215crash`。这样整条 1728 层链（0..1727）
+的所有 mod id 都合法且唯一（最长 62 字符）。
 
 ## 玩法（链式规则）
 
@@ -84,9 +94,24 @@ python massbuild.py --levels 9
 生成的 jar 每个就是一个独立的 NeoForge 1.21.1 模组（`allthecrash-….jar`、
 `allthecrashfix-….jar`、`supercrash-….jar` ……），装到哪一级，链就走到哪一级。
 
+### 构建超大链（例如完整的 1728 层）
+
+```powershell
+# massbuild 不需要为每一级生成 Gradle 模块：它直接在临时工作区渲染源码，
+# 一次 javac 编译、逐个打包。
+python massbuild.py --levels 1727 --force --classpath <已有的 compile-classpath.txt>
+```
+
+1728 层含 0..1727 共 1728 个模组，实测：3456 个 java 文件、1728 个 jar、
+约 8.7 MB、耗时约 30 秒（`--classpath` 可以用 `E:\nomods-neoforge1.21.1\build\massbuild\compile-classpath.txt`
+这类已经解析好的文件，省掉 Gradle 解析步骤）。
+
+> 全装 1728 个模组时链顶是奇数级（level 1727 = 修复型），反而不崩；
+> 想让它崩，去掉最后一个 jar，让最高级落在偶数级（如 level 1726）即可。
+
 ### 生成器参数
 
-- `python generate.py --levels N`：生成 0..N 级
+- `python generate.py --levels N`：生成 0..N 级（N 也可以很大，如 1727）
 - `--prune`：删掉比 N 高的旧级别
 - `--list`：打印 0..N 级的名字和类型，不写文件
 - `python massbuild.py --levels N --force`：直接构建 0..N 级的 jar 到 `dist\`

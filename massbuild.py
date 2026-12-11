@@ -402,8 +402,15 @@ def main(argv: list[str]) -> int:
     elapsed = time.monotonic() - started
     print()
     print(f"done in {elapsed:.1f}s: {len(levels)} jars in {out_dir}")
-    for level in levels:
-        print(f"  {gen.level_name(level):42s} ({gen.level_kind(level)})")
+    if len(levels) <= 20:
+        for level in levels:
+            print(f"  {gen.level_name(level):42s} ({gen.level_kind(level)})")
+    else:
+        for level in levels[:5]:
+            print(f"  {gen.level_name(level):42s} ({gen.level_kind(level)})")
+        print(f"  ... ({len(levels) - 8} more levels) ...")
+        for level in levels[-3:]:
+            print(f"  {gen.level_name(level):42s} ({gen.level_kind(level)})")
     print("workspace and build intermediates were removed; only the jars remain.")
     return 0
 
