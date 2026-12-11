@@ -16,22 +16,27 @@ level 8: supercrash              <- 每 8 个后缀压缩成一个 super
 level 9: supercrashfix
 ...
 level 16: supersupercrash
+level 64: hypercrash             <- 每 8 个 super 压缩成一个 hyper
+level 72: hypersupercrash
+level 128: hyperhypercrash
+level 512: ultracrash            <- 每 8 个 hyper 压缩成一个 ultra
+level 520: ultracrashfix
 ...
-level 56: super7crash            <- 名字有 64 字符上限，之后 super 数量写成数字
-level 64: super8crash
-...
-level 1720: super215crash        <- 1728 层链
-level 1727: super215crashfixcrashfixcrashfixcrashfix
+level 1720: ultra3hyper2super7crash           <- 1728 层链
+level 1727: ultra3hyper2super7crashfixcrashfixcrashfixcrashfix
 ```
 
 命名规则：`allthecrash` 后面交替追加 `fix` / `crash`；后缀数量到 8 的倍数时，
-每 8 个后缀压缩成一个 `super` 前缀，所以第 8 级是 `supercrash`、第 16 级是
-`supersupercrash`，以此类推。偶数级是「崩溃」型，奇数级是「修复」型。
+每 8 个后缀压缩成一个 `super` 前缀；再往上 **每 8 个 `super` 压缩成一个
+`hyper`**，每 8 个 `hyper` 压缩成一个 `ultra`，之后还有 `mega`、`giga`、
+`tera`……依次递进。所以：第 8 级 = `supercrash`、第 16 级 =
+`supersupercrash`、第 64 级 = `hypercrash`、第 128 级 = `hyperhypercrash`、
+第 512 级 = `ultracrash`。偶数级是「崩溃」型，奇数级是「修复」型。
 
-FML 要求 mod id 匹配 `^[a-z][a-z0-9_]{1,63}$`（最长 64 字符），所以「super」
-重复到第 7 个时（level 56）名字会超长，从这一级开始把 super 的数量写成数字：
-`super7crash`、`super8crash`……`super215crash`。这样整条 1728 层链（0..1727）
-的所有 mod id 都合法且唯一（最长 62 字符）。
+FML 要求 mod id 匹配 `^[a-z][a-z0-9_]{1,63}$`（最长 64 字符）。重复词写到超长时
+改用「词+数量」的计数形式，例如 `super7crash`（7 个 super）、
+`ultra3hyper2super7crash`（3 ultra + 2 hyper + 7 super）；整条 1728 层链
+（0..1727）的所有 mod id 都合法且唯一（最长 62 字符）。
 
 ## 玩法（链式规则）
 
